@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using Microsoft.Extensions.Configuration;
 using MedAvail.Common;
 
@@ -28,23 +28,28 @@ public sealed class ConfigurationConnectionStringProvider : IConnectionStringPro
         var server = Require(sql, "Server");
         var userId = Require(sql, "UserId");
         var password = Require(sql, "Password");
-        var port = sql.GetValue<int?>("Port") ?? 1433;
+        var port = sql.GetValue<int?>("Port") ?? 5432;
         var trustCert = sql.GetValue<bool?>("TrustServerCertificate") ?? true;
 
         var databaseName = sql.GetSection("Databases")[database.ToString()]
             ?? throw new InvalidOperationException(
                 $"No database name configured for Sql:Databases:{database}.");
 
-        var builder = new SqlConnectionStringBuilder
+        var builder = new NpgsqlConnectionStringBuilder
         {
-            DataSource = $"{server},{port}",
-            InitialCatalog = databaseName,
-            UserID = userId,
+            Host = server,
+            Port = port,
+            Database = databaseName,
+            Username = userId,
             Password = password,
-            TrustServerCertificate = trustCert,
-            // keeps the sample responsive when the placeholder server is unreachable
-            ConnectTimeout = 15
+            SslMode = trustCert ? SslMode.Disable : SslMode.Require,
+            Timeout = 15
         };
+
+        // Optional per-database search path (e.g. for schema-prefixed targets)
+        var searchPath = sql.GetSection("SearchPaths")[database.ToString()];
+        if (!string.IsNullOrWhiteSpace(searchPath))
+            builder.SearchPath = searchPath;
 
         return builder.ConnectionString;
     }

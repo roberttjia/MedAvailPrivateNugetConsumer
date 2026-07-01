@@ -1,5 +1,6 @@
-using System.Linq;
-using Microsoft.Data.SqlClient;
+using System.Data;
+using Npgsql;
+using NpgsqlTypes;
 using Microsoft.EntityFrameworkCore;
 using MedAvail.Common;
 
@@ -7,9 +8,14 @@ namespace MedAvail.DataAccess.EfCore.Repositories;
 
 /// <summary>
 /// EF Core invocation of the result-set-returning proc
-/// dbo.GenerateMockPackageMovementXML (MedAvailDB / Core). EF Core 8 runs a
-/// result-returning proc via Database.SqlQueryRaw&lt;T&gt;; the proc returns a
-/// single (XML) column, so we read it as string?.
+/// GenerateMockPackageMovementXML (MedAvailDB / Core). The PostgreSQL procedure
+/// uses a REFCURSOR OUT parameter; results are fetched via FETCH ALL inside a
+/// transaction on the underlying NpgsqlConnection.
+///
+/// The NpgsqlConnection and NpgsqlTransaction are managed directly (rather than
+/// via ctx.Database.BeginTransaction / GetDbTransaction) to avoid the EF Core
+/// IDbContextTransaction wrapper, which does not expose the underlying
+/// NpgsqlTransaction in a way that NpgsqlCommand.Transaction accepts.
 /// </summary>
 public sealed class EfCoreResultSetProcRepository
 {
@@ -22,19 +28,30 @@ public sealed class EfCoreResultSetProcRepository
     {
         using var ctx = _factory.CreateCore();
 
-        // EXEC the proc; the single FOR XML column comes back as the query value.
-        var rows = ctx.Database
-            .SqlQueryRaw<string?>(
-                "EXEC dbo.GenerateMockPackageMovementXML @p0, @p1",
-                new SqlParameter("@p0", medCenterSerialNumber),
-                new SqlParameter("@p1", packagesPerLoadSlot))
-            .ToList();
+        var conn = (NpgsqlConnection)ctx.Database.GetDbConnection();
+        if (conn.State != System.Data.ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
 
-        return new StoredProcResultInfo
+        using var cmd = new NpgsqlCommand("GenerateMockPackageMovementXML", conn, tx);
+        cmd.CommandType = CommandType.StoredProcedure;
+        cmd.Parameters.Add(new NpgsqlParameter("MedCenterSerialNumber", NpgsqlDbType.Text)
+            { Value = medCenterSerialNumber });
+        cmd.Parameters.Add(new NpgsqlParameter("NumberOfPackagesPerLoadSlot", NpgsqlDbType.Integer)
+            { Value = packagesPerLoadSlot });
+        cmd.Parameters.Add(new NpgsqlParameter("ref", NpgsqlDbType.Refcursor)
+            { Direction = ParameterDirection.InputOutput, Value = "ref" });
+        cmd.ExecuteNonQuery();
+
+        using var fetchCmd = new NpgsqlCommand("FETCH ALL FROM ref", conn, tx);
+        using var reader = fetchCmd.ExecuteReader();
+        var info = new StoredProcResultInfo
         {
             ReturnedResultSet = true,
-            FieldCount = 1,            // single FOR XML column
-            RowCount = rows.Count
+            FieldCount = reader.FieldCount
         };
+        while (reader.Read()) info.RowCount++;
+
+        tx.Commit();
+        return info;
     }
 }
