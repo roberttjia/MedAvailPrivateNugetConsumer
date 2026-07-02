@@ -5,7 +5,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace MedAvail.DataAccess.Ef6.Entities
 {
     /// <summary>
-    /// EF6 entity for dbo.package_definition (MedAvailPackageManagementDb).
+    /// EF6 entity for package_definition (MedAvailPackageManagementDb).
     /// AuditID_MA is the SQL Server rowversion, mapped as an EF6 concurrency token.
     /// </summary>
     [Table("package_definition")]
@@ -53,7 +53,7 @@ namespace MedAvail.DataAccess.Ef6.Entities
         [Column("created_on")] public DateTime CreatedOn { get; set; }
         [Column("lot_code_source")] public int LotCodeSource { get; set; }
 
-        [Timestamp]
+        /// <summary>PostgreSQL bytea column (formerly SQL Server rowversion); no concurrency token.</summary>
         [Column("AuditID_MA")]
         public byte[]? AuditId { get; set; }
 

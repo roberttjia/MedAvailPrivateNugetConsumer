@@ -3,7 +3,7 @@ using System;
 namespace MedAvail.Common.Models
 {
     /// <summary>
-    /// Database-agnostic representation of dbo.package_definition
+    /// Database-agnostic representation of package_definition
     /// (MedAvailPackageManagementDb). Shared by all data-access implementations
     /// so the business layer never depends on a specific ORM's entity type.
     ///

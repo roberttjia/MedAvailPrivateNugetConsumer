@@ -24,13 +24,13 @@ public class PackageManagementDbContext : DbContext
         // silent truncation warnings.
         modelBuilder.Entity<PackageDefinitionEntity>(e =>
         {
-            e.Property(p => p.PackageHeight).HasColumnType("decimal(5,2)");
-            e.Property(p => p.PackageWidth).HasColumnType("decimal(5,2)");
-            e.Property(p => p.PackageLength).HasColumnType("decimal(5,2)");
-            e.Property(p => p.CapDiameter).HasColumnType("decimal(5,2)");
-            e.Property(p => p.CapLength).HasColumnType("decimal(5,2)");
-            e.Property(p => p.Weight).HasColumnType("decimal(5,2)");
-            e.Property(p => p.PackageSize).HasColumnType("decimal(12,3)");
+            e.Property(p => p.PackageHeight).HasColumnType("numeric(5,2)");
+            e.Property(p => p.PackageWidth).HasColumnType("numeric(5,2)");
+            e.Property(p => p.PackageLength).HasColumnType("numeric(5,2)");
+            e.Property(p => p.CapDiameter).HasColumnType("numeric(5,2)");
+            e.Property(p => p.CapLength).HasColumnType("numeric(5,2)");
+            e.Property(p => p.Weight).HasColumnType("numeric(5,2)");
+            e.Property(p => p.PackageSize).HasColumnType("numeric(12,3)");
         });
 
         base.OnModelCreating(modelBuilder);
