@@ -53,7 +53,6 @@ namespace MedAvail.DataAccess.Ef6.Entities
         [Column("created_on")] public DateTime CreatedOn { get; set; }
         [Column("lot_code_source")] public int LotCodeSource { get; set; }
 
-        [Timestamp]
         [Column("AuditID_MA")]
         public byte[]? AuditId { get; set; }
 

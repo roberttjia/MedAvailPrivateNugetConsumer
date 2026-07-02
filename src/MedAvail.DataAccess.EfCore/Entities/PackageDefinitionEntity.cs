@@ -54,8 +54,7 @@ public class PackageDefinitionEntity
     [Column("created_on")] public DateTime CreatedOn { get; set; }
     [Column("lot_code_source")] public int LotCodeSource { get; set; }
 
-    /// <summary>SQL Server rowversion (timestamp); EF concurrency token, DB-managed.</summary>
-    [Timestamp]
+    /// <summary>PostgreSQL bytea column (formerly SQL Server rowversion); DB-managed.</summary>
     [Column("AuditID_MA")]
     public byte[]? AuditId { get; set; }
 

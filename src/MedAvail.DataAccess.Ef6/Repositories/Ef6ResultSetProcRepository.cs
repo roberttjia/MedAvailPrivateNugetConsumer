@@ -1,15 +1,15 @@
-using System.Data.Entity;
-using System.Data.SqlClient;
 using System.Linq;
+using Npgsql;
+using NpgsqlTypes;
 using MedAvail.Common;
 
 namespace MedAvail.DataAccess.Ef6.Repositories
 {
     /// <summary>
-    /// EF6 invocation of the result-set-returning proc
-    /// dbo.GenerateMockPackageMovementXML (MedAvailDB / Core). EF6 runs a
-    /// result-returning proc via Database.SqlQuery&lt;T&gt;; the proc returns a
-    /// single (XML) column, read here as string.
+    /// EF6 invocation of GenerateMockPackageMovementXML (MedAvailDB / Core).
+    /// In PostgreSQL this is a PROCEDURE with a REFCURSOR OUT parameter; we open
+    /// a raw NpgsqlConnection via the EF6 DbContext, call the procedure inside
+    /// a transaction, then FETCH ALL from the returned cursor.
     /// </summary>
     public sealed class Ef6ResultSetProcRepository
     {
@@ -21,19 +21,30 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             int packagesPerLoadSlot = 1)
         {
             using var ctx = _factory.CreateCore();
+            ctx.Database.Connection.Open();
+            using var tx = ctx.Database.BeginTransaction();
+            var conn = (NpgsqlConnection)ctx.Database.Connection;
 
-            var rows = ctx.Database
-                .SqlQuery<string>(
-                    "EXEC dbo.GenerateMockPackageMovementXML @p0, @p1",
-                    new SqlParameter("@p0", medCenterSerialNumber),
-                    new SqlParameter("@p1", packagesPerLoadSlot))
-                .ToList();
+            using var callCmd = conn.CreateCommand();
+            callCmd.CommandText = "CALL \"GenerateMockPackageMovementXML\"(@p0, @p1, @cursor)";
+            callCmd.Parameters.AddWithValue("@p0", medCenterSerialNumber);
+            callCmd.Parameters.AddWithValue("@p1", packagesPerLoadSlot);
+            callCmd.Parameters.Add(new NpgsqlParameter("@cursor", NpgsqlDbType.Refcursor) { Value = "result_cursor" });
+            callCmd.ExecuteNonQuery();
+
+            using var fetchCmd = conn.CreateCommand();
+            fetchCmd.CommandText = "FETCH ALL FROM result_cursor";
+            using var reader = fetchCmd.ExecuteReader();
+            int rowCount = 0;
+            int fieldCount = reader.FieldCount;
+            while (reader.Read()) rowCount++;
+            tx.Commit();
 
             return new StoredProcResultInfo
             {
                 ReturnedResultSet = true,
-                FieldCount = 1,
-                RowCount = rows.Count
+                FieldCount = fieldCount >= 1 ? fieldCount : 1,
+                RowCount = rowCount
             };
         }
     }
