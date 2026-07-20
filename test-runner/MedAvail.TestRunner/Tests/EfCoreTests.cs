@@ -58,7 +58,7 @@ public sealed class EfCoreTests
             var row = repo.GetById(id);
             Assert.True(row is not null, "inserted row should be retrievable");
             Assert.Equal(marker, row!.ProductName, "product_name should round-trip");
-            Assert.True(row.AuditId is { Length: 8 }, "rowversion should be materialized as 8 bytes");
+            Assert.True(row.AuditId.HasValue, "auditid_ma (bigint) should be populated");
         });
 
         harness.Run("GetRecent ordered descending", cat, "EfCore", () =>

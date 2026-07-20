@@ -11,6 +11,8 @@ namespace MedAvail.DataAccess.EfCore.Repositories;
 /// EF Core implementation of IPackageDefinitionRepository against
 /// MedAvailPackageManagementDb. Maps between the EF entity and the shared DTO so
 /// the business layer never sees an EF type.
+/// cap, valid, controlled_substance, is_demo_package are bool in both the entity
+/// and the DTO; EF Core handles the numeric storage via HasConversion&lt;int&gt;().
 /// </summary>
 public sealed class EfCorePackageDefinitionRepository : IPackageDefinitionRepository
 {
@@ -52,7 +54,7 @@ public sealed class EfCorePackageDefinitionRepository : IPackageDefinitionReposi
         using var ctx = _factory.CreatePackageManagement();
         var entity = ToEntity(definition);
         entity.PackageDefinitionId = 0; // identity, DB-assigned
-        entity.AuditId = null;          // rowversion, DB-assigned
+        entity.AuditId = null;          // bigint, DB-assigned
         ctx.PackageDefinitions.Add(entity);
         ctx.SaveChanges();
         return entity.PackageDefinitionId;

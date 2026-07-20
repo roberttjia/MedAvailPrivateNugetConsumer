@@ -1,15 +1,15 @@
-using System.Data.Entity;
-using System.Data.SqlClient;
-using System.Linq;
+using System.Data;
+using Npgsql;
+using NpgsqlTypes;
 using MedAvail.Common;
 
 namespace MedAvail.DataAccess.Ef6.Repositories
 {
     /// <summary>
     /// EF6 invocation of the result-set-returning proc
-    /// dbo.GenerateMockPackageMovementXML (MedAvailDB / Core). EF6 runs a
-    /// result-returning proc via Database.SqlQuery&lt;T&gt;; the proc returns a
-    /// single (XML) column, read here as string.
+    /// generatemockpackagemovementxml (MedAvailDB / Core). The PostgreSQL target is
+    /// a PROCEDURE with INOUT REFCURSOR p_result_cursor. Uses ADO.NET CALL + FETCH
+    /// inside a transaction via EF6's ctx.Database.Connection.
     /// </summary>
     public sealed class Ef6ResultSetProcRepository
     {
@@ -21,20 +21,24 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             int packagesPerLoadSlot = 1)
         {
             using var ctx = _factory.CreateCore();
-
-            var rows = ctx.Database
-                .SqlQuery<string>(
-                    "EXEC dbo.GenerateMockPackageMovementXML @p0, @p1",
-                    new SqlParameter("@p0", medCenterSerialNumber),
-                    new SqlParameter("@p1", packagesPerLoadSlot))
-                .ToList();
-
-            return new StoredProcResultInfo
-            {
-                ReturnedResultSet = true,
-                FieldCount = 1,
-                RowCount = rows.Count
-            };
+            var conn = (NpgsqlConnection)ctx.Database.Connection;
+            if (conn.State != ConnectionState.Open) conn.Open();
+            using var tx = conn.BeginTransaction();
+            using var callCmd = conn.CreateCommand();
+            callCmd.Transaction = tx;
+            callCmd.CommandText = "CALL generatemockpackagemovementxml(@p0, @p1, @p_result_cursor)";
+            callCmd.Parameters.Add(new NpgsqlParameter("@p0", NpgsqlTypes.NpgsqlDbType.Citext) { Value = medCenterSerialNumber });
+            callCmd.Parameters.Add(new NpgsqlParameter("@p1", packagesPerLoadSlot));
+            callCmd.Parameters.Add(new NpgsqlParameter("@p_result_cursor", NpgsqlDbType.Refcursor) { Value = "result_cursor" });
+            callCmd.ExecuteNonQuery();
+            using var fetchCmd = conn.CreateCommand();
+            fetchCmd.Transaction = tx;
+            fetchCmd.CommandText = "FETCH ALL FROM result_cursor";
+            using var reader = fetchCmd.ExecuteReader();
+            var info = new StoredProcResultInfo { ReturnedResultSet = true, FieldCount = 1, RowCount = 0 };
+            while (reader.Read()) info.RowCount++;
+            tx.Commit();
+            return info;
         }
     }
 }

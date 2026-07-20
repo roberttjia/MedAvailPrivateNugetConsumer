@@ -30,10 +30,20 @@ public class CoreDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<MedcenterCore>().ToTable("medcenter");
+        modelBuilder.Entity<ResourceBinaryCore>().ToTable("resourcebinary");
+        modelBuilder.Entity<WorkflowProfileCore>().ToTable("workflow_profile");
+        modelBuilder.Entity<UserCore>().ToTable("user");
+        modelBuilder.Entity<KioskCore>().ToTable("kiosk");
+        modelBuilder.Entity<PacardCore>().ToTable("pacard");
+        modelBuilder.Entity<LegalDocumentCore>().ToTable("legal_document");
+        modelBuilder.Entity<LanguageCore>().ToTable("language");
+        modelBuilder.Entity<PartCore>().ToTable("part");
+        modelBuilder.Entity<PatientProfileCore>().ToTable("patientprofile");
         modelBuilder.Entity<PackageIdMapEntity>().HasNoKey().ToTable("package_id_map");
 
-        // Views are keyless (already annotated [Keyless], reaffirm the table map).
-        modelBuilder.Entity<AllDuplicatePartsCore>().HasNoKey().ToView("AllDuplicateParts");
+        // Views are keyless.
+        modelBuilder.Entity<AllDuplicatePartsCore>().HasNoKey().ToView("allduplicateparts");
         modelBuilder.Entity<BinStatsCore>().HasNoKey().ToView("bin_stats");
 
         base.OnModelCreating(modelBuilder);

@@ -20,18 +20,28 @@ public class PackageManagementDbContext : DbContext
         // package_id_map is keyless (no PK in the DB); query-only via the model.
         modelBuilder.Entity<PackageIdMapEntity>().HasNoKey().ToTable("package_id_map");
 
-        // package_definition decimals: match the SQL precision/scale to avoid
-        // silent truncation warnings.
+        // package_definition: explicit table name + numeric precision/scale to avoid
+        // silent truncation warnings. The four BIT columns are stored as numeric (0/1)
+        // in PostgreSQL, so HasConversion<int>() is used to map bool <-> int.
         modelBuilder.Entity<PackageDefinitionEntity>(e =>
         {
-            e.Property(p => p.PackageHeight).HasColumnType("decimal(5,2)");
-            e.Property(p => p.PackageWidth).HasColumnType("decimal(5,2)");
-            e.Property(p => p.PackageLength).HasColumnType("decimal(5,2)");
-            e.Property(p => p.CapDiameter).HasColumnType("decimal(5,2)");
-            e.Property(p => p.CapLength).HasColumnType("decimal(5,2)");
-            e.Property(p => p.Weight).HasColumnType("decimal(5,2)");
-            e.Property(p => p.PackageSize).HasColumnType("decimal(12,3)");
-        });
+            e.ToTable("package_definition");
+            e.Property(p => p.PackageHeight).HasColumnType("numeric(5,2)");
+            e.Property(p => p.PackageWidth).HasColumnType("numeric(5,2)");
+            e.Property(p => p.PackageLength).HasColumnType("numeric(5,2)");
+            e.Property(p => p.CapDiameter).HasColumnType("numeric(5,2)");
+            e.Property(p => p.CapLength).HasColumnType("numeric(5,2)");
+            e.Property(p => p.Weight).HasColumnName("weight").HasColumnType("numeric(5,2)");
+            e.Property(p => p.PackageSize).HasColumnType("numeric(12,3)");
+            e.Property(p => p.Cap).HasColumnName("cap").HasConversion<int>();
+            e.Property(p => p.Valid).HasColumnName("valid").HasConversion<int>();
+            e.Property(p => p.ControlledSubstance).HasConversion<int>();
+            e.Property(p => p.IsDemoPackage).HasConversion<int>();
+        
+            e.Property(e => e.Description).HasColumnName("description");
+            e.Property(e => e.Shape).HasColumnName("shape");
+            e.Property(e => e.Notes).HasColumnName("notes");
+});
 
         base.OnModelCreating(modelBuilder);
     }

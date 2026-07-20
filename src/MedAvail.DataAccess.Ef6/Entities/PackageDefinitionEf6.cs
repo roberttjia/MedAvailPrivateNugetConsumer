@@ -5,8 +5,11 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace MedAvail.DataAccess.Ef6.Entities
 {
     /// <summary>
-    /// EF6 entity for dbo.package_definition (MedAvailPackageManagementDb).
-    /// AuditID_MA is the SQL Server rowversion, mapped as an EF6 concurrency token.
+    /// EF6 entity for package_definition (MedAvailPackageManagementDb).
+    /// auditid_ma is a PostgreSQL bigint column (was SQL Server rowversion).
+    /// cap, valid, controlled_substance, is_demo_package are stored as numeric (0/1)
+    /// in PostgreSQL but mapped as bool here; EF6 handles the int↔bool coercion
+    /// via the Npgsql EF6 provider.
     /// </summary>
     [Table("package_definition")]
     public class PackageDefinitionEf6
@@ -53,9 +56,9 @@ namespace MedAvail.DataAccess.Ef6.Entities
         [Column("created_on")] public DateTime CreatedOn { get; set; }
         [Column("lot_code_source")] public int LotCodeSource { get; set; }
 
-        [Timestamp]
-        [Column("AuditID_MA")]
-        public byte[]? AuditId { get; set; }
+        /// <summary>PostgreSQL bigint column (was SQL Server rowversion); DB-managed.</summary>
+        [Column("auditid_ma")]
+        public long? AuditId { get; set; }
 
         [Column("notes")] public string? Notes { get; set; }
         [Column("package_definition_type_id")] public int PackageDefinitionTypeId { get; set; }

@@ -10,6 +10,8 @@ namespace MedAvail.DataAccess.Ef6.Repositories
     /// <summary>
     /// EF6 implementation of IPackageDefinitionRepository against
     /// MedAvailPackageManagementDb. Maps EF6 entities to the shared DTOs.
+    /// cap, valid, controlled_substance, is_demo_package are bool in both the
+    /// entity and the DTO; the Npgsql EF6 provider handles numeric storage.
     /// </summary>
     public sealed class Ef6PackageDefinitionRepository : IPackageDefinitionRepository
     {
