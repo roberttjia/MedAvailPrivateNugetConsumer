@@ -1,5 +1,5 @@
 using System;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using MedAvail.Common;
 using MedAvail.DataAccess.Ef6;

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using System.Data.Entity;
-using System.Data.SqlClient;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using MedAvail.Common;
 using MedAvail.Common.Models;
 using MedAvail.Common.Repositories;
@@ -9,9 +9,9 @@ using MedAvail.Common.Repositories;
 namespace MedAvail.DataAccess.Ef6.Repositories
 {
     /// <summary>
-    /// EF6 implementation of IPackageIdMapRepository against
+    /// EF Core implementation of IPackageIdMapRepository against
     /// MedAvailPackageManagementDb. Reads use LINQ; writes use parameterized
-    /// ExecuteSqlCommand (the table is effectively keyless).
+    /// ExecuteSqlRaw (the table is keyless).
     /// </summary>
     public sealed class Ef6PackageIdMapRepository : IPackageIdMapRepository
     {
@@ -47,27 +47,27 @@ namespace MedAvail.DataAccess.Ef6.Repositories
         public int Insert(PackageIdMapDto row)
         {
             using var ctx = _factory.CreatePackageManagement();
-            return ctx.Database.ExecuteSqlCommand(
-                "INSERT INTO dbo.package_id_map (package_id, package_guid) VALUES (@p0, @p1)",
-                new SqlParameter("@p0", row.PackageId),
-                new SqlParameter("@p1", (object?)row.PackageGuid ?? System.DBNull.Value));
+            return ctx.Database.ExecuteSqlRaw(
+                "INSERT INTO package_id_map (package_id, package_guid) VALUES (@p0, @p1)",
+                new NpgsqlParameter("@p0", row.PackageId),
+                new NpgsqlParameter("@p1", (object?)row.PackageGuid ?? System.DBNull.Value));
         }
 
         public int UpdateGuid(int packageId, string? newGuid)
         {
             using var ctx = _factory.CreatePackageManagement();
-            return ctx.Database.ExecuteSqlCommand(
-                "UPDATE dbo.package_id_map SET package_guid = @p0 WHERE package_id = @p1",
-                new SqlParameter("@p0", (object?)newGuid ?? System.DBNull.Value),
-                new SqlParameter("@p1", packageId));
+            return ctx.Database.ExecuteSqlRaw(
+                "UPDATE package_id_map SET package_guid = @p0 WHERE package_id = @p1",
+                new NpgsqlParameter("@p0", (object?)newGuid ?? System.DBNull.Value),
+                new NpgsqlParameter("@p1", packageId));
         }
 
         public int Delete(int packageId)
         {
             using var ctx = _factory.CreatePackageManagement();
-            return ctx.Database.ExecuteSqlCommand(
-                "DELETE FROM dbo.package_id_map WHERE package_id = @p0",
-                new SqlParameter("@p0", packageId));
+            return ctx.Database.ExecuteSqlRaw(
+                "DELETE FROM package_id_map WHERE package_id = @p0",
+                new NpgsqlParameter("@p0", packageId));
         }
     }
 }

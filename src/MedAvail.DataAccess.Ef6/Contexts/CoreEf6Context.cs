@@ -1,19 +1,16 @@
-using System.Data.Common;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using MedAvail.DataAccess.Ef6.Entities;
 
 namespace MedAvail.DataAccess.Ef6.Contexts
 {
     /// <summary>
-    /// EF6 context bound to MedAvailDB (the primary "Core" database). Maps a
+    /// EF Core context bound to MedAvailDB (the primary "Core" database). Maps a
     /// representative set of tables and the two views for schema-conversion
     /// coverage. Database-first; query-only.
     /// </summary>
-    [DbConfigurationType(typeof(Ef6SqlServerConfiguration))]
     public class CoreEf6Context : DbContext
     {
-        public CoreEf6Context(DbConnection connection, bool contextOwnsConnection)
-            : base(connection, contextOwnsConnection) { }
+        public CoreEf6Context(DbContextOptions<CoreEf6Context> options) : base(options) { }
 
         public DbSet<MedcenterEf6> Medcenters { get; set; } = null!;
         public DbSet<ResourceBinaryEf6> ResourceBinaries { get; set; } = null!;
@@ -25,13 +22,13 @@ namespace MedAvail.DataAccess.Ef6.Contexts
         public DbSet<LanguageEf6> Languages { get; set; } = null!;
         public DbSet<PartEf6> Parts { get; set; } = null!;
         public DbSet<PatientProfileEf6> PatientProfiles { get; set; } = null!;
-
         public DbSet<AllDuplicatePartsEf6> AllDuplicateParts { get; set; } = null!;
         public DbSet<BinStatsEf6> BinStats { get; set; } = null!;
 
-        protected override void OnModelCreating(DbModelBuilder modelBuilder)
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            Database.SetInitializer<CoreEf6Context>(null);
+            modelBuilder.Entity<AllDuplicatePartsEf6>().HasNoKey().ToView("AllDuplicateParts");
+            modelBuilder.Entity<BinStatsEf6>().HasNoKey().ToView("bin_stats");
             base.OnModelCreating(modelBuilder);
         }
     }

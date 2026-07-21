@@ -106,11 +106,20 @@ public sealed class EfCorePackageDefinitionRepository : IPackageDefinitionReposi
         CreatedBy = e.CreatedBy,
         CreatedOn = e.CreatedOn,
         LotCodeSource = e.LotCodeSource,
-        AuditId = e.AuditId,
+        AuditId = e.AuditId.HasValue ? LongToBytes(e.AuditId.Value) : null,
         Notes = e.Notes,
         PackageDefinitionTypeId = e.PackageDefinitionTypeId,
         IsDemoPackage = e.IsDemoPackage
     };
+
+    /// <summary>Converts a long to an 8-byte big-endian byte array.</summary>
+    private static byte[] LongToBytes(long value)
+    {
+        var bytes = System.BitConverter.GetBytes(value);
+        if (System.BitConverter.IsLittleEndian)
+            System.Array.Reverse(bytes);
+        return bytes;
+    }
 
     private static PackageDefinitionEntity ToEntity(PackageDefinitionDto d) => new()
     {

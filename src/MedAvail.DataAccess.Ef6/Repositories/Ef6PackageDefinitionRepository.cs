@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 using MedAvail.Common.Models;
 using MedAvail.Common.Repositories;
 using MedAvail.DataAccess.Ef6.Entities;
@@ -8,8 +8,10 @@ using MedAvail.DataAccess.Ef6.Entities;
 namespace MedAvail.DataAccess.Ef6.Repositories
 {
     /// <summary>
-    /// EF6 implementation of IPackageDefinitionRepository against
-    /// MedAvailPackageManagementDb. Maps EF6 entities to the shared DTOs.
+    /// EF Core implementation of IPackageDefinitionRepository against
+    /// MedAvailPackageManagementDb. Maps EF Core entities to the shared DTOs.
+    /// AuditId is now long? (PostgreSQL bigint); the DTO still uses byte[]? for
+    /// API compatibility — convert via big-endian 8-byte representation.
     /// </summary>
     public sealed class Ef6PackageDefinitionRepository : IPackageDefinitionRepository
     {
@@ -59,7 +61,7 @@ namespace MedAvail.DataAccess.Ef6.Repositories
         public int Delete(int packageDefinitionId)
         {
             using var ctx = _factory.CreatePackageManagement();
-            var e = ctx.PackageDefinitions.Find(packageDefinitionId);
+            var e = ctx.PackageDefinitions.FirstOrDefault(p => p.PackageDefinitionId == packageDefinitionId);
             if (e is null) return 0;
             ctx.PackageDefinitions.Remove(e);
             return ctx.SaveChanges();
@@ -104,7 +106,7 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             CreatedBy = e.CreatedBy,
             CreatedOn = e.CreatedOn,
             LotCodeSource = e.LotCodeSource,
-            AuditId = e.AuditId,
+            AuditId = e.AuditId.HasValue ? LongToBytes(e.AuditId.Value) : null,
             Notes = e.Notes,
             PackageDefinitionTypeId = e.PackageDefinitionTypeId,
             IsDemoPackage = e.IsDemoPackage
@@ -153,5 +155,14 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             PackageDefinitionTypeId = d.PackageDefinitionTypeId,
             IsDemoPackage = d.IsDemoPackage
         };
+
+        /// <summary>Converts a long to an 8-byte big-endian byte array.</summary>
+        private static byte[] LongToBytes(long value)
+        {
+            var bytes = System.BitConverter.GetBytes(value);
+            if (System.BitConverter.IsLittleEndian)
+                System.Array.Reverse(bytes);
+            return bytes;
+        }
     }
 }
