@@ -325,7 +325,7 @@ public sealed class EfCoreTests
             PackageWidth = d.PackageWidth,
             PackageLength = d.PackageLength,
             Shape = d.Shape,
-            Cap = d.Cap,
+            Cap = d.Cap ? 1m : 0m,
             CapDiameter = d.CapDiameter,
             CapLength = d.CapLength,
             Weight = d.Weight,
@@ -334,7 +334,7 @@ public sealed class EfCoreTests
             LotCodeRelLocation = d.LotCodeRelLocation,
             ExpiryAbsLocation = d.ExpiryAbsLocation,
             ExpiryRelLocation = d.ExpiryRelLocation,
-            Valid = d.Valid,
+            Valid = d.Valid ? 1m : 0m,
             DefinitionStateId = d.DefinitionStateId,
             ProductCategoryId = d.ProductCategoryId,
             ProductName = d.ProductName,
@@ -345,12 +345,12 @@ public sealed class EfCoreTests
             PackageSizeUomId = d.PackageSizeUomId,
             ChangedDate = d.ChangedDate,
             ChangedBy = d.ChangedBy,
-            ControlledSubstance = d.ControlledSubstance,
+            ControlledSubstance = d.ControlledSubstance ? 1m : 0m,
             CreatedBy = d.CreatedBy,
             CreatedOn = d.CreatedOn,
             LotCodeSource = d.LotCodeSource,
             PackageDefinitionTypeId = d.PackageDefinitionTypeId,
-            IsDemoPackage = d.IsDemoPackage
+            IsDemoPackage = d.IsDemoPackage ? 1m : 0m
         };
     }
 }

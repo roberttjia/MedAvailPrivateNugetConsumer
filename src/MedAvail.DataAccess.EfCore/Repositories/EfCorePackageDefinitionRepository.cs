@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,10 @@ namespace MedAvail.DataAccess.EfCore.Repositories;
 /// EF Core implementation of IPackageDefinitionRepository against
 /// MedAvailPackageManagementDb. Maps between the EF entity and the shared DTO so
 /// the business layer never sees an EF type.
+///
+/// PostgreSQL type boundary conversions:
+///   - cap/valid/controlled_substance/is_demo_package: NUMERIC in DB, bool in DTO
+///   - auditid_ma: bigint in DB, byte[]? in DTO (8-byte representation)
 /// </summary>
 public sealed class EfCorePackageDefinitionRepository : IPackageDefinitionRepository
 {
@@ -52,7 +57,7 @@ public sealed class EfCorePackageDefinitionRepository : IPackageDefinitionReposi
         using var ctx = _factory.CreatePackageManagement();
         var entity = ToEntity(definition);
         entity.PackageDefinitionId = 0; // identity, DB-assigned
-        entity.AuditId = null;          // rowversion, DB-assigned
+        entity.AuditId = null;          // bigint, DB-assigned
         ctx.PackageDefinitions.Add(entity);
         ctx.SaveChanges();
         return entity.PackageDefinitionId;
@@ -77,7 +82,7 @@ public sealed class EfCorePackageDefinitionRepository : IPackageDefinitionReposi
         PackageWidth = e.PackageWidth,
         PackageLength = e.PackageLength,
         Shape = e.Shape,
-        Cap = e.Cap,
+        Cap = e.Cap != 0,                   // NUMERIC → bool
         CapDiameter = e.CapDiameter,
         CapLength = e.CapLength,
         Weight = e.Weight,
@@ -86,7 +91,7 @@ public sealed class EfCorePackageDefinitionRepository : IPackageDefinitionReposi
         LotCodeRelLocation = e.LotCodeRelLocation,
         ExpiryAbsLocation = e.ExpiryAbsLocation,
         ExpiryRelLocation = e.ExpiryRelLocation,
-        Valid = e.Valid,
+        Valid = e.Valid != 0,               // NUMERIC → bool
         DefinitionStateId = e.DefinitionStateId,
         DefinitionRejectReason = e.DefinitionRejectReason,
         ProductCategoryId = e.ProductCategoryId,
@@ -102,14 +107,14 @@ public sealed class EfCorePackageDefinitionRepository : IPackageDefinitionReposi
         ExpirationMethod = e.ExpirationMethod,
         DaysToAdvisedExpiration = e.DaysToAdvisedExpiration,
         DrugScheduleId = e.DrugScheduleId,
-        ControlledSubstance = e.ControlledSubstance,
+        ControlledSubstance = e.ControlledSubstance != 0,  // NUMERIC → bool
         CreatedBy = e.CreatedBy,
         CreatedOn = e.CreatedOn,
         LotCodeSource = e.LotCodeSource,
-        AuditId = e.AuditId,
+        AuditId = e.AuditId.HasValue ? BitConverter.GetBytes(e.AuditId.Value) : null,  // bigint → byte[]
         Notes = e.Notes,
         PackageDefinitionTypeId = e.PackageDefinitionTypeId,
-        IsDemoPackage = e.IsDemoPackage
+        IsDemoPackage = e.IsDemoPackage != 0  // NUMERIC → bool
     };
 
     private static PackageDefinitionEntity ToEntity(PackageDefinitionDto d) => new()
@@ -122,7 +127,7 @@ public sealed class EfCorePackageDefinitionRepository : IPackageDefinitionReposi
         PackageWidth = d.PackageWidth,
         PackageLength = d.PackageLength,
         Shape = d.Shape,
-        Cap = d.Cap,
+        Cap = d.Cap ? 1 : 0,                // bool → NUMERIC
         CapDiameter = d.CapDiameter,
         CapLength = d.CapLength,
         Weight = d.Weight,
@@ -131,7 +136,7 @@ public sealed class EfCorePackageDefinitionRepository : IPackageDefinitionReposi
         LotCodeRelLocation = d.LotCodeRelLocation,
         ExpiryAbsLocation = d.ExpiryAbsLocation,
         ExpiryRelLocation = d.ExpiryRelLocation,
-        Valid = d.Valid,
+        Valid = d.Valid ? 1 : 0,            // bool → NUMERIC
         DefinitionStateId = d.DefinitionStateId,
         DefinitionRejectReason = d.DefinitionRejectReason,
         ProductCategoryId = d.ProductCategoryId,
@@ -147,12 +152,12 @@ public sealed class EfCorePackageDefinitionRepository : IPackageDefinitionReposi
         ExpirationMethod = d.ExpirationMethod,
         DaysToAdvisedExpiration = d.DaysToAdvisedExpiration,
         DrugScheduleId = d.DrugScheduleId,
-        ControlledSubstance = d.ControlledSubstance,
+        ControlledSubstance = d.ControlledSubstance ? 1 : 0,  // bool → NUMERIC
         CreatedBy = d.CreatedBy,
         CreatedOn = d.CreatedOn,
         LotCodeSource = d.LotCodeSource,
         Notes = d.Notes,
         PackageDefinitionTypeId = d.PackageDefinitionTypeId,
-        IsDemoPackage = d.IsDemoPackage
+        IsDemoPackage = d.IsDemoPackage ? 1 : 0  // bool → NUMERIC
     };
 }

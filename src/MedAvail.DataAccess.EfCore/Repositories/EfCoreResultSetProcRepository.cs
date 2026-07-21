@@ -1,15 +1,16 @@
-using System.Linq;
-using Microsoft.Data.SqlClient;
+using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using NpgsqlTypes;
 using MedAvail.Common;
 
 namespace MedAvail.DataAccess.EfCore.Repositories;
 
 /// <summary>
-/// EF Core invocation of the result-set-returning proc
-/// dbo.GenerateMockPackageMovementXML (MedAvailDB / Core). EF Core 8 runs a
-/// result-returning proc via Database.SqlQueryRaw&lt;T&gt;; the proc returns a
-/// single (XML) column, so we read it as string?.
+/// EF Core invocation of generatemockpackagemovementxml (MedAvailDB / Core).
+/// In PostgreSQL this is a PROCEDURE with an INOUT REFCURSOR parameter.
+/// EF Core's Database.SqlQueryRaw cannot handle CALL + FETCH, so we use
+/// raw ADO.NET via the underlying NpgsqlConnection.
 /// </summary>
 public sealed class EfCoreResultSetProcRepository
 {
@@ -21,20 +22,34 @@ public sealed class EfCoreResultSetProcRepository
         int packagesPerLoadSlot = 1)
     {
         using var ctx = _factory.CreateCore();
+        var conn = (NpgsqlConnection)ctx.Database.GetDbConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
 
-        // EXEC the proc; the single FOR XML column comes back as the query value.
-        var rows = ctx.Database
-            .SqlQueryRaw<string?>(
-                "EXEC dbo.GenerateMockPackageMovementXML @p0, @p1",
-                new SqlParameter("@p0", medCenterSerialNumber),
-                new SqlParameter("@p1", packagesPerLoadSlot))
-            .ToList();
+        using var tx = conn.BeginTransaction();
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText =
+            "CALL generatemockpackagemovementxml(@p_medcenterserialnumber, @p_numberofpackagesperloadslot, @p_result_cursor)";
+        cmd.Parameters.Add(new NpgsqlParameter("@p_medcenterserialnumber", NpgsqlDbType.Citext) { Value = medCenterSerialNumber });
+        cmd.Parameters.Add(new NpgsqlParameter("@p_numberofpackagesperloadslot", NpgsqlDbType.Integer) { Value = packagesPerLoadSlot });
+        cmd.Parameters.Add(new NpgsqlParameter("@p_result_cursor", NpgsqlDbType.Refcursor) { Value = "result_cursor" });
+        cmd.ExecuteNonQuery();
+
+        using var fetchCmd = conn.CreateCommand();
+        fetchCmd.Transaction = tx;
+        fetchCmd.CommandText = "FETCH ALL IN \"result_cursor\"";
+        using var reader = fetchCmd.ExecuteReader();
+
+        var rowCount = 0;
+        var fieldCount = reader.FieldCount;
+        while (reader.Read()) rowCount++;
+        tx.Commit();
 
         return new StoredProcResultInfo
         {
             ReturnedResultSet = true,
-            FieldCount = 1,            // single FOR XML column
-            RowCount = rows.Count
+            FieldCount = fieldCount,
+            RowCount = rowCount
         };
     }
 }

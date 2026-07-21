@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
@@ -10,6 +11,10 @@ namespace MedAvail.DataAccess.Ef6.Repositories
     /// <summary>
     /// EF6 implementation of IPackageDefinitionRepository against
     /// MedAvailPackageManagementDb. Maps EF6 entities to the shared DTOs.
+    ///
+    /// PostgreSQL type boundary conversions:
+    ///   - cap/valid/controlled_substance/is_demo_package: NUMERIC in DB, bool in DTO
+    ///   - auditid_ma: bigint in DB, byte[]? in DTO (8-byte representation)
     /// </summary>
     public sealed class Ef6PackageDefinitionRepository : IPackageDefinitionRepository
     {
@@ -75,7 +80,7 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             PackageWidth = e.PackageWidth,
             PackageLength = e.PackageLength,
             Shape = e.Shape,
-            Cap = e.Cap,
+            Cap = e.Cap != 0,                   // NUMERIC → bool
             CapDiameter = e.CapDiameter,
             CapLength = e.CapLength,
             Weight = e.Weight,
@@ -84,7 +89,7 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             LotCodeRelLocation = e.LotCodeRelLocation,
             ExpiryAbsLocation = e.ExpiryAbsLocation,
             ExpiryRelLocation = e.ExpiryRelLocation,
-            Valid = e.Valid,
+            Valid = e.Valid != 0,               // NUMERIC → bool
             DefinitionStateId = e.DefinitionStateId,
             DefinitionRejectReason = e.DefinitionRejectReason,
             ProductCategoryId = e.ProductCategoryId,
@@ -100,14 +105,14 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             ExpirationMethod = e.ExpirationMethod,
             DaysToAdvisedExpiration = e.DaysToAdvisedExpiration,
             DrugScheduleId = e.DrugScheduleId,
-            ControlledSubstance = e.ControlledSubstance,
+            ControlledSubstance = e.ControlledSubstance != 0,  // NUMERIC → bool
             CreatedBy = e.CreatedBy,
             CreatedOn = e.CreatedOn,
             LotCodeSource = e.LotCodeSource,
-            AuditId = e.AuditId,
+            AuditId = e.AuditId.HasValue ? BitConverter.GetBytes(e.AuditId.Value) : null,  // bigint → byte[]
             Notes = e.Notes,
             PackageDefinitionTypeId = e.PackageDefinitionTypeId,
-            IsDemoPackage = e.IsDemoPackage
+            IsDemoPackage = e.IsDemoPackage != 0  // NUMERIC → bool
         };
 
         private static PackageDefinitionEf6 ToEntity(PackageDefinitionDto d) => new()
@@ -120,7 +125,7 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             PackageWidth = d.PackageWidth,
             PackageLength = d.PackageLength,
             Shape = d.Shape,
-            Cap = d.Cap,
+            Cap = d.Cap ? 1 : 0,                // bool → NUMERIC
             CapDiameter = d.CapDiameter,
             CapLength = d.CapLength,
             Weight = d.Weight,
@@ -129,7 +134,7 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             LotCodeRelLocation = d.LotCodeRelLocation,
             ExpiryAbsLocation = d.ExpiryAbsLocation,
             ExpiryRelLocation = d.ExpiryRelLocation,
-            Valid = d.Valid,
+            Valid = d.Valid ? 1 : 0,            // bool → NUMERIC
             DefinitionStateId = d.DefinitionStateId,
             DefinitionRejectReason = d.DefinitionRejectReason,
             ProductCategoryId = d.ProductCategoryId,
@@ -145,13 +150,13 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             ExpirationMethod = d.ExpirationMethod,
             DaysToAdvisedExpiration = d.DaysToAdvisedExpiration,
             DrugScheduleId = d.DrugScheduleId,
-            ControlledSubstance = d.ControlledSubstance,
+            ControlledSubstance = d.ControlledSubstance ? 1 : 0,  // bool → NUMERIC
             CreatedBy = d.CreatedBy,
             CreatedOn = d.CreatedOn,
             LotCodeSource = d.LotCodeSource,
             Notes = d.Notes,
             PackageDefinitionTypeId = d.PackageDefinitionTypeId,
-            IsDemoPackage = d.IsDemoPackage
+            IsDemoPackage = d.IsDemoPackage ? 1 : 0  // bool → NUMERIC
         };
     }
 }

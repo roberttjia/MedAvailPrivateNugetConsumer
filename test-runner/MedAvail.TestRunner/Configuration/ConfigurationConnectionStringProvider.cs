@@ -1,20 +1,9 @@
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using Microsoft.Extensions.Configuration;
 using MedAvail.Common;
 
 namespace MedAvail.TestRunner.Configuration;
 
-/// <summary>
-/// Builds per-database connection strings from configuration.
-///
-/// Values resolve through the standard configuration chain set up in Program.cs:
-/// appsettings.json (placeholders) -> user-secrets -> environment variables.
-/// Real credentials are NEVER stored in committed files; set them with:
-///   dotnet user-secrets set "Sql:Server"   "myhost"
-///   dotnet user-secrets set "Sql:UserId"   "myuser"
-///   dotnet user-secrets set "Sql:Password" "mypassword"
-/// or via environment variables (e.g. Sql__Server, Sql__Password).
-/// </summary>
 public sealed class ConfigurationConnectionStringProvider : IConnectionStringProvider
 {
     private readonly IConfiguration _config;
@@ -25,26 +14,29 @@ public sealed class ConfigurationConnectionStringProvider : IConnectionStringPro
     {
         var sql = _config.GetSection("Sql");
 
-        var server = Require(sql, "Server");
+        var host = Require(sql, "Host");
         var userId = Require(sql, "UserId");
         var password = Require(sql, "Password");
-        var port = sql.GetValue<int?>("Port") ?? 1433;
-        var trustCert = sql.GetValue<bool?>("TrustServerCertificate") ?? true;
+        var port = sql.GetValue<int?>("Port") ?? 5432;
 
         var databaseName = sql.GetSection("Databases")[database.ToString()]
             ?? throw new InvalidOperationException(
                 $"No database name configured for Sql:Databases:{database}.");
 
-        var builder = new SqlConnectionStringBuilder
+        var searchPath = sql.GetSection("SearchPaths")[database.ToString()];
+
+        var builder = new NpgsqlConnectionStringBuilder
         {
-            DataSource = $"{server},{port}",
-            InitialCatalog = databaseName,
-            UserID = userId,
+            Host = host,
+            Port = port,
+            Database = databaseName,
+            Username = userId,
             Password = password,
-            TrustServerCertificate = trustCert,
-            // keeps the sample responsive when the placeholder server is unreachable
-            ConnectTimeout = 15
+            Timeout = 15
         };
+
+        if (!string.IsNullOrEmpty(searchPath))
+            builder.SearchPath = searchPath;
 
         return builder.ConnectionString;
     }

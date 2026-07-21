@@ -5,8 +5,10 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace MedAvail.DataAccess.Ef6.Entities
 {
     /// <summary>
-    /// EF6 entity for dbo.package_definition (MedAvailPackageManagementDb).
-    /// AuditID_MA is the SQL Server rowversion, mapped as an EF6 concurrency token.
+    /// EF6 entity for package_definition (MedAvailPackageManagementDb).
+    /// auditid_ma is a bigint in PostgreSQL (converted from SQL Server rowversion).
+    /// cap, valid, controlled_substance, is_demo_package are NUMERIC in PostgreSQL
+    /// (converted from SQL Server BIT).
     /// </summary>
     [Table("package_definition")]
     public class PackageDefinitionEf6
@@ -23,7 +25,8 @@ namespace MedAvail.DataAccess.Ef6.Entities
         [Column("package_width")] public decimal PackageWidth { get; set; }
         [Column("package_length")] public decimal PackageLength { get; set; }
         [Column("shape")] public int Shape { get; set; }
-        [Column("cap")] public bool Cap { get; set; }
+        /// <summary>NUMERIC in PostgreSQL (converted from SQL Server BIT).</summary>
+        [Column("cap")] public decimal Cap { get; set; }
         [Column("cap_diameter")] public decimal CapDiameter { get; set; }
         [Column("cap_length")] public decimal CapLength { get; set; }
         [Column("weight")] public decimal Weight { get; set; }
@@ -32,7 +35,8 @@ namespace MedAvail.DataAccess.Ef6.Entities
         [Column("lot_code_rel_location")] public int LotCodeRelLocation { get; set; }
         [Column("expiry_abs_location")] public int ExpiryAbsLocation { get; set; }
         [Column("expiry_rel_location")] public int ExpiryRelLocation { get; set; }
-        [Column("valid")] public bool Valid { get; set; }
+        /// <summary>NUMERIC in PostgreSQL (converted from SQL Server BIT).</summary>
+        [Column("valid")] public decimal Valid { get; set; }
         [Column("definition_state_id")] public int DefinitionStateId { get; set; }
         [Column("definition_reject_reason")] public string? DefinitionRejectReason { get; set; }
         [Column("product_category_id")] public int ProductCategoryId { get; set; }
@@ -48,17 +52,19 @@ namespace MedAvail.DataAccess.Ef6.Entities
         [Column("expiration_method")] public int? ExpirationMethod { get; set; }
         [Column("days_to_advised_expiration")] public int? DaysToAdvisedExpiration { get; set; }
         [Column("drug_schedule_id")] public int? DrugScheduleId { get; set; }
-        [Column("controlled_substance")] public bool ControlledSubstance { get; set; }
+        /// <summary>NUMERIC in PostgreSQL (converted from SQL Server BIT).</summary>
+        [Column("controlled_substance")] public decimal ControlledSubstance { get; set; }
         [Column("created_by")] public string CreatedBy { get; set; } = string.Empty;
         [Column("created_on")] public DateTime CreatedOn { get; set; }
         [Column("lot_code_source")] public int LotCodeSource { get; set; }
 
-        [Timestamp]
-        [Column("AuditID_MA")]
-        public byte[]? AuditId { get; set; }
+        /// <summary>bigint in PostgreSQL (converted from SQL Server rowversion/timestamp).</summary>
+        [Column("auditid_ma")]
+        public long? AuditId { get; set; }
 
         [Column("notes")] public string? Notes { get; set; }
         [Column("package_definition_type_id")] public int PackageDefinitionTypeId { get; set; }
-        [Column("is_demo_package")] public bool IsDemoPackage { get; set; }
+        /// <summary>NUMERIC in PostgreSQL (converted from SQL Server BIT).</summary>
+        [Column("is_demo_package")] public decimal IsDemoPackage { get; set; }
     }
 }
