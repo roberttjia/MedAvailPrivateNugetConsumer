@@ -26,7 +26,7 @@ public sealed class EfCoreCoreCoverageTests
     public void RegisterAll(TestRunnerHarness harness)
     {
         Probe(harness, "table medcenter", ctx => ctx.Medcenters.OrderBy(x => x.MedcenterId).Take(1).Count());
-        Probe(harness, "table ResourceBinary", ctx => ctx.ResourceBinaries.OrderBy(x => x.ResourceInfoId).Take(1).Count());
+        Probe(harness, "table resourcebinary", ctx => ctx.ResourceBinaries.OrderBy(x => x.ResourceInfoId).Take(1).Count());
         Probe(harness, "table workflow_profile", ctx => ctx.WorkflowProfiles.OrderBy(x => x.WorkflowProfileId).Take(1).Count());
         Probe(harness, "table user", ctx => ctx.Users.OrderBy(x => x.UserId).Take(1).Count());
         Probe(harness, "table kiosk", ctx => ctx.Kiosks.OrderBy(x => x.KioskId).Take(1).Count());
@@ -34,8 +34,8 @@ public sealed class EfCoreCoreCoverageTests
         Probe(harness, "table legal_document", ctx => ctx.LegalDocuments.OrderBy(x => x.LegalDocumentId).Take(1).Count());
         Probe(harness, "table language", ctx => ctx.Languages.OrderBy(x => x.LanguageId).Take(1).Count());
         Probe(harness, "table part", ctx => ctx.Parts.OrderBy(x => x.PartId).Take(1).Count());
-        Probe(harness, "table PatientProfile", ctx => ctx.PatientProfiles.OrderBy(x => x.PatientProfileId).Take(1).Count());
-        Probe(harness, "view AllDuplicateParts", ctx => ctx.AllDuplicateParts.Take(1).Count());
+        Probe(harness, "table patientprofile", ctx => ctx.PatientProfiles.OrderBy(x => x.PatientProfileId).Take(1).Count());
+        Probe(harness, "view allduplicateparts", ctx => ctx.AllDuplicateParts.Take(1).Count());
         Probe(harness, "view bin_stats", ctx => ctx.BinStats.Take(1).Count());
     }
 

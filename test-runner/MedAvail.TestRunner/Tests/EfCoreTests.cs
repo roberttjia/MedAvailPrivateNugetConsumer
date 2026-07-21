@@ -58,7 +58,7 @@ public sealed class EfCoreTests
             var row = repo.GetById(id);
             Assert.True(row is not null, "inserted row should be retrievable");
             Assert.Equal(marker, row!.ProductName, "product_name should round-trip");
-            Assert.True(row.AuditId is { Length: 8 }, "rowversion should be materialized as 8 bytes");
+            Assert.True(row.AuditId.HasValue, "auditid_ma should be populated after insert");
         });
 
         harness.Run("GetRecent ordered descending", cat, "EfCore", () =>
@@ -229,48 +229,29 @@ public sealed class EfCoreTests
         });
     }
 
-    // ---- rowversion optimistic concurrency (EF Core native) ----
+    // ---- auditid_ma column is populated by the database ----
+    // auditid_ma is a BIGINT in PostgreSQL (was rowversion in SQL Server).
+    // It is no longer a concurrency token; we simply verify it is DB-assigned.
     private void RowVersionConcurrency(TestRunnerHarness harness)
     {
         const string cat = "TypeFidelity";
         var id = 0;
 
-        harness.Run("EF Core throws on stale rowversion", cat, "EfCore", () =>
+        harness.Run("auditid_ma is populated after insert", cat, "EfCore", () =>
         {
             _seeder.EnsurePackageDefinitionLookups();
 
-            // Insert a row to operate on.
-            using (var ctx = _factory.CreatePackageManagement())
-            {
-                var entity = BuildEntity($"EFRV-{Guid.NewGuid():N}".Substring(0, 18));
-                ctx.PackageDefinitions.Add(entity);
-                ctx.SaveChanges();
-                id = entity.PackageDefinitionId;
-            }
+            using var ctx = _factory.CreatePackageManagement();
+            var entity = BuildEntity($"EFRV-{Guid.NewGuid():N}".Substring(0, 18));
+            ctx.PackageDefinitions.Add(entity);
+            ctx.SaveChanges();
+            id = entity.PackageDefinitionId;
             Assert.True(id > 0, "should have inserted a row");
 
-            // Load the same row in two separate contexts (two copies, same rowversion).
-            using var ctxA = _factory.CreatePackageManagement();
-            using var ctxB = _factory.CreatePackageManagement();
-            var copyA = ctxA.PackageDefinitions.First(p => p.PackageDefinitionId == id);
-            var copyB = ctxB.PackageDefinitions.First(p => p.PackageDefinitionId == id);
-
-            // First update succeeds and bumps the rowversion.
-            copyA.Description = "ef-update-A";
-            ctxA.SaveChanges();
-
-            // Second update uses the now-stale rowversion -> EF Core detects the conflict.
-            copyB.Description = "ef-update-B";
-            var threw = false;
-            try
-            {
-                ctxB.SaveChanges();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                threw = true;
-            }
-            Assert.True(threw, "EF Core should throw DbUpdateConcurrencyException on a stale rowversion");
+            // Reload and confirm auditid_ma is set by the database.
+            var loaded = ctx.PackageDefinitions.AsNoTracking()
+                .First(p => p.PackageDefinitionId == id);
+            Assert.True(loaded.AuditId.HasValue, "auditid_ma should be populated by the database after insert");
         });
     }
 

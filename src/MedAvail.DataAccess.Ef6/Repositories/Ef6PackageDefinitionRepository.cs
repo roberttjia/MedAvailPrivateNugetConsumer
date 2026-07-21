@@ -10,6 +10,8 @@ namespace MedAvail.DataAccess.Ef6.Repositories
     /// <summary>
     /// EF6 implementation of IPackageDefinitionRepository against
     /// MedAvailPackageManagementDb. Maps EF6 entities to the shared DTOs.
+    /// The former BIT columns (cap, valid, controlled_substance, is_demo_package)
+    /// are stored as NUMERIC (int) in PostgreSQL; conversion happens here.
     /// </summary>
     public sealed class Ef6PackageDefinitionRepository : IPackageDefinitionRepository
     {
@@ -75,7 +77,7 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             PackageWidth = e.PackageWidth,
             PackageLength = e.PackageLength,
             Shape = e.Shape,
-            Cap = e.Cap,
+            Cap = e.Cap != 0,
             CapDiameter = e.CapDiameter,
             CapLength = e.CapLength,
             Weight = e.Weight,
@@ -84,7 +86,7 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             LotCodeRelLocation = e.LotCodeRelLocation,
             ExpiryAbsLocation = e.ExpiryAbsLocation,
             ExpiryRelLocation = e.ExpiryRelLocation,
-            Valid = e.Valid,
+            Valid = e.Valid != 0,
             DefinitionStateId = e.DefinitionStateId,
             DefinitionRejectReason = e.DefinitionRejectReason,
             ProductCategoryId = e.ProductCategoryId,
@@ -100,14 +102,14 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             ExpirationMethod = e.ExpirationMethod,
             DaysToAdvisedExpiration = e.DaysToAdvisedExpiration,
             DrugScheduleId = e.DrugScheduleId,
-            ControlledSubstance = e.ControlledSubstance,
+            ControlledSubstance = e.ControlledSubstance != 0,
             CreatedBy = e.CreatedBy,
             CreatedOn = e.CreatedOn,
             LotCodeSource = e.LotCodeSource,
             AuditId = e.AuditId,
             Notes = e.Notes,
             PackageDefinitionTypeId = e.PackageDefinitionTypeId,
-            IsDemoPackage = e.IsDemoPackage
+            IsDemoPackage = e.IsDemoPackage != 0
         };
 
         private static PackageDefinitionEf6 ToEntity(PackageDefinitionDto d) => new()
@@ -120,7 +122,7 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             PackageWidth = d.PackageWidth,
             PackageLength = d.PackageLength,
             Shape = d.Shape,
-            Cap = d.Cap,
+            Cap = d.Cap ? 1 : 0,
             CapDiameter = d.CapDiameter,
             CapLength = d.CapLength,
             Weight = d.Weight,
@@ -129,7 +131,7 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             LotCodeRelLocation = d.LotCodeRelLocation,
             ExpiryAbsLocation = d.ExpiryAbsLocation,
             ExpiryRelLocation = d.ExpiryRelLocation,
-            Valid = d.Valid,
+            Valid = d.Valid ? 1 : 0,
             DefinitionStateId = d.DefinitionStateId,
             DefinitionRejectReason = d.DefinitionRejectReason,
             ProductCategoryId = d.ProductCategoryId,
@@ -145,13 +147,13 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             ExpirationMethod = d.ExpirationMethod,
             DaysToAdvisedExpiration = d.DaysToAdvisedExpiration,
             DrugScheduleId = d.DrugScheduleId,
-            ControlledSubstance = d.ControlledSubstance,
+            ControlledSubstance = d.ControlledSubstance ? 1 : 0,
             CreatedBy = d.CreatedBy,
             CreatedOn = d.CreatedOn,
             LotCodeSource = d.LotCodeSource,
             Notes = d.Notes,
             PackageDefinitionTypeId = d.PackageDefinitionTypeId,
-            IsDemoPackage = d.IsDemoPackage
+            IsDemoPackage = d.IsDemoPackage ? 1 : 0
         };
     }
 }

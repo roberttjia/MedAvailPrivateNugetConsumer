@@ -26,7 +26,7 @@ public sealed class AdoCoreCoverageTests
     private static readonly (string Name, string Kind, string ExpectedColumn)[] Objects =
     {
         ("medcenter",        "table", "medcenter_id"),
-        ("ResourceBinary",   "table", "resourceInfo_id"),
+        ("resourcebinary",   "table", "resourceinfo_id"),
         ("workflow_profile", "table", "workflow_type"),
         ("user",             "table", "user_id"),
         ("kiosk",            "table", "name"),
@@ -34,8 +34,8 @@ public sealed class AdoCoreCoverageTests
         ("legal_document",   "table", "legal_document_id"),
         ("language",         "table", "language_id"),
         ("part",             "table", "part_id"),
-        ("PatientProfile",   "table", "ExternalPatientId"),
-        ("AllDuplicateParts","view",  "part_id"),
+        ("patientprofile",   "table", "externalpatientid"),
+        ("allduplicateparts","view",  "part_id"),
         ("bin_stats",        "view",  "bin_definition_id"),
     };
 

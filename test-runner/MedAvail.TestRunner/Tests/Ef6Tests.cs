@@ -1,6 +1,5 @@
 using System;
 using System.Data.Entity;
-using System.Data.Entity.Infrastructure;
 using System.Linq;
 using MedAvail.Common;
 using MedAvail.Common.Models;
@@ -58,7 +57,7 @@ public sealed class Ef6Tests
             var row = repo.GetById(id);
             Assert.True(row is not null, "inserted row should be retrievable");
             Assert.Equal(marker, row!.ProductName, "product_name should round-trip");
-            Assert.True(row.AuditId is { Length: 8 }, "rowversion should be 8 bytes");
+            Assert.True(row.AuditId.HasValue, "auditid_ma should be populated after insert");
         });
 
         harness.Run("Delete package_definition", cat, "Ef6", () =>
@@ -127,43 +126,29 @@ public sealed class Ef6Tests
         });
     }
 
+    // ---- auditid_ma column is populated by the database ----
+    // auditid_ma is a BIGINT in PostgreSQL (was rowversion in SQL Server).
+    // It is no longer a concurrency token; we simply verify it is DB-assigned.
     private void RowVersionConcurrency(TestRunnerHarness harness)
     {
         const string cat = "TypeFidelity";
         var id = 0;
 
-        harness.Run("EF6 throws on stale rowversion", cat, "Ef6", () =>
+        harness.Run("auditid_ma is populated after insert", cat, "Ef6", () =>
         {
             _seeder.EnsurePackageDefinitionLookups();
 
-            using (var ctx = _factory.CreatePackageManagement())
-            {
-                var e = BuildEntity($"EF6RV-{Guid.NewGuid():N}".Substring(0, 16));
-                ctx.PackageDefinitions.Add(e);
-                ctx.SaveChanges();
-                id = e.PackageDefinitionId;
-            }
+            using var ctx = _factory.CreatePackageManagement();
+            var e = BuildEntity($"EF6RV-{Guid.NewGuid():N}".Substring(0, 16));
+            ctx.PackageDefinitions.Add(e);
+            ctx.SaveChanges();
+            id = e.PackageDefinitionId;
             Assert.True(id > 0, "should have inserted a row");
 
-            using var ctxA = _factory.CreatePackageManagement();
-            using var ctxB = _factory.CreatePackageManagement();
-            var copyA = ctxA.PackageDefinitions.First(p => p.PackageDefinitionId == id);
-            var copyB = ctxB.PackageDefinitions.First(p => p.PackageDefinitionId == id);
-
-            copyA.Description = "ef6-update-A";
-            ctxA.SaveChanges();
-
-            copyB.Description = "ef6-update-B";
-            var threw = false;
-            try
-            {
-                ctxB.SaveChanges();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                threw = true;
-            }
-            Assert.True(threw, "EF6 should throw DbUpdateConcurrencyException on a stale rowversion");
+            // Reload and confirm auditid_ma is set by the database.
+            var loaded = ctx.PackageDefinitions.AsNoTracking()
+                .First(p => p.PackageDefinitionId == id);
+            Assert.True(loaded.AuditId.HasValue, "auditid_ma should be populated by the database after insert");
         });
     }
 
@@ -218,7 +203,7 @@ public sealed class Ef6Tests
             PackageWidth = d.PackageWidth,
             PackageLength = d.PackageLength,
             Shape = d.Shape,
-            Cap = d.Cap,
+            Cap = d.Cap ? 1 : 0,
             CapDiameter = d.CapDiameter,
             CapLength = d.CapLength,
             Weight = d.Weight,
@@ -227,7 +212,7 @@ public sealed class Ef6Tests
             LotCodeRelLocation = d.LotCodeRelLocation,
             ExpiryAbsLocation = d.ExpiryAbsLocation,
             ExpiryRelLocation = d.ExpiryRelLocation,
-            Valid = d.Valid,
+            Valid = d.Valid ? 1 : 0,
             DefinitionStateId = d.DefinitionStateId,
             ProductCategoryId = d.ProductCategoryId,
             ProductName = d.ProductName,
@@ -238,12 +223,12 @@ public sealed class Ef6Tests
             PackageSizeUomId = d.PackageSizeUomId,
             ChangedDate = d.ChangedDate,
             ChangedBy = d.ChangedBy,
-            ControlledSubstance = d.ControlledSubstance,
+            ControlledSubstance = d.ControlledSubstance ? 1 : 0,
             CreatedBy = d.CreatedBy,
             CreatedOn = d.CreatedOn,
             LotCodeSource = d.LotCodeSource,
             PackageDefinitionTypeId = d.PackageDefinitionTypeId,
-            IsDemoPackage = d.IsDemoPackage
+            IsDemoPackage = d.IsDemoPackage ? 1 : 0
         };
     }
 }

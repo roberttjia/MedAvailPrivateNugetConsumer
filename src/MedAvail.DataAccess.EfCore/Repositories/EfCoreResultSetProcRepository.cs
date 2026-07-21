@@ -1,15 +1,18 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using NpgsqlTypes;
 using MedAvail.Common;
 
 namespace MedAvail.DataAccess.EfCore.Repositories;
 
 /// <summary>
 /// EF Core invocation of the result-set-returning proc
-/// dbo.GenerateMockPackageMovementXML (MedAvailDB / Core). EF Core 8 runs a
-/// result-returning proc via Database.SqlQueryRaw&lt;T&gt;; the proc returns a
-/// single (XML) column, so we read it as string?.
+/// medavaildb_dbo.generatemockpackagemovementxml (MedAvailDB / Core).
+/// The PostgreSQL procedure uses an INOUT REFCURSOR parameter, so we must
+/// CALL the procedure inside a transaction and then FETCH from the cursor.
 /// </summary>
 public sealed class EfCoreResultSetProcRepository
 {
@@ -21,20 +24,29 @@ public sealed class EfCoreResultSetProcRepository
         int packagesPerLoadSlot = 1)
     {
         using var ctx = _factory.CreateCore();
+        var rows = new List<string?>();
 
-        // EXEC the proc; the single FOR XML column comes back as the query value.
-        var rows = ctx.Database
-            .SqlQueryRaw<string?>(
-                "EXEC dbo.GenerateMockPackageMovementXML @p0, @p1",
-                new SqlParameter("@p0", medCenterSerialNumber),
-                new SqlParameter("@p1", packagesPerLoadSlot))
-            .ToList();
-
-        return new StoredProcResultInfo
+        // Must be in a transaction for REFCURSOR to work
+        using var tx = ctx.Database.BeginTransaction();
+        try
         {
-            ReturnedResultSet = true,
-            FieldCount = 1,            // single FOR XML column
-            RowCount = rows.Count
-        };
+            ctx.Database.ExecuteSqlRaw(
+                "CALL medavaildb_dbo.generatemockpackagemovementxml(p_medcenterserialnumber => @p0, p_numberofpackagesperloadslot => @p1, p_result_cursor => 'result_cursor')",
+                new NpgsqlParameter("@p0", NpgsqlDbType.Citext) { Value = medCenterSerialNumber },
+                new NpgsqlParameter("@p1", NpgsqlDbType.Integer) { Value = packagesPerLoadSlot });
+
+            rows = ctx.Database
+                .SqlQueryRaw<string?>("FETCH ALL FROM \"result_cursor\"")
+                .ToList();
+
+            tx.Commit();
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
+
+        return new StoredProcResultInfo { ReturnedResultSet = true, FieldCount = 1, RowCount = rows.Count };
     }
 }

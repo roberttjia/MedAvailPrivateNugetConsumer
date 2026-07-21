@@ -1,15 +1,16 @@
+using System.Collections.Generic;
 using System.Data.Entity;
-using System.Data.SqlClient;
 using System.Linq;
+using Npgsql;
 using MedAvail.Common;
 
 namespace MedAvail.DataAccess.Ef6.Repositories
 {
     /// <summary>
     /// EF6 invocation of the result-set-returning proc
-    /// dbo.GenerateMockPackageMovementXML (MedAvailDB / Core). EF6 runs a
-    /// result-returning proc via Database.SqlQuery&lt;T&gt;; the proc returns a
-    /// single (XML) column, read here as string.
+    /// medavaildb_dbo.generatemockpackagemovementxml (MedAvailDB / Core).
+    /// The PostgreSQL procedure uses an INOUT REFCURSOR parameter, so we must
+    /// CALL the procedure inside a transaction and then FETCH from the cursor.
     /// </summary>
     public sealed class Ef6ResultSetProcRepository
     {
@@ -21,13 +22,25 @@ namespace MedAvail.DataAccess.Ef6.Repositories
             int packagesPerLoadSlot = 1)
         {
             using var ctx = _factory.CreateCore();
+            var rows = new List<string>();
 
-            var rows = ctx.Database
-                .SqlQuery<string>(
-                    "EXEC dbo.GenerateMockPackageMovementXML @p0, @p1",
-                    new SqlParameter("@p0", medCenterSerialNumber),
-                    new SqlParameter("@p1", packagesPerLoadSlot))
-                .ToList();
+            using (var tx = ctx.Database.BeginTransaction())
+            {
+                try
+                {
+                    ctx.Database.ExecuteSqlCommand(
+                        "CALL medavaildb_dbo.generatemockpackagemovementxml(p_medcenterserialnumber => @p0, p_numberofpackagesperloadslot => @p1, p_result_cursor => 'result_cursor')",
+                        new NpgsqlParameter("@p0", NpgsqlTypes.NpgsqlDbType.Citext) { Value = medCenterSerialNumber },
+                        new NpgsqlParameter("@p1", packagesPerLoadSlot));
+
+                    rows = ctx.Database
+                        .SqlQuery<string>("FETCH ALL FROM \"result_cursor\"")
+                        .ToList();
+
+                    tx.Commit();
+                }
+                catch { tx.Rollback(); throw; }
+            }
 
             return new StoredProcResultInfo
             {

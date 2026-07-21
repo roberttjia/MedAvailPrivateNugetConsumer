@@ -8,7 +8,7 @@ namespace MedAvail.Common.Models
     /// so the business layer never depends on a specific ORM's entity type.
     ///
     /// package_definition_id is IDENTITY (DB-generated).
-    /// AuditId is the SQL Server rowversion column AuditID_MA (DB-managed).
+    /// AuditId maps to the auditid_ma column (bigint in PostgreSQL, DB-managed).
     /// </summary>
     public sealed class PackageDefinitionDto
     {
@@ -49,7 +49,7 @@ namespace MedAvail.Common.Models
         public string CreatedBy { get; set; } = string.Empty;   // created_by
         public DateTime CreatedOn { get; set; }                 // created_on
         public int LotCodeSource { get; set; }                  // lot_code_source
-        public byte[]? AuditId { get; set; }                    // AuditID_MA (rowversion, DB-managed)
+        public long? AuditId { get; set; }                      // auditid_ma (bigint in PostgreSQL, DB-managed)
         public string? Notes { get; set; }                      // notes (NULL)
         public int PackageDefinitionTypeId { get; set; }        // package_definition_type_id
         public bool IsDemoPackage { get; set; }                 // is_demo_package

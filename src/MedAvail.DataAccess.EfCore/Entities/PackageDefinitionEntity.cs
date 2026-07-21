@@ -5,9 +5,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace MedAvail.DataAccess.EfCore.Entities;
 
 /// <summary>
-/// EF Core entity for dbo.package_definition (MedAvailPackageManagementDb).
-/// Database-first mapping via data annotations. AuditID_MA is the SQL Server
-/// rowversion, mapped as a concurrency token.
+/// EF Core entity for package_definition (MedAvailPackageManagementDb).
+/// Database-first mapping via data annotations. auditid_ma is a BIGINT in
+/// PostgreSQL (was rowversion in SQL Server); it is no longer a concurrency token.
 /// </summary>
 [Table("package_definition")]
 public class PackageDefinitionEntity
@@ -54,10 +54,9 @@ public class PackageDefinitionEntity
     [Column("created_on")] public DateTime CreatedOn { get; set; }
     [Column("lot_code_source")] public int LotCodeSource { get; set; }
 
-    /// <summary>SQL Server rowversion (timestamp); EF concurrency token, DB-managed.</summary>
-    [Timestamp]
-    [Column("AuditID_MA")]
-    public byte[]? AuditId { get; set; }
+    /// <summary>PostgreSQL bigint column (was rowversion/timestamp in SQL Server); DB-managed.</summary>
+    [Column("auditid_ma")]
+    public long? AuditId { get; set; }
 
     [Column("notes")] public string? Notes { get; set; }
     [Column("package_definition_type_id")] public int PackageDefinitionTypeId { get; set; }
