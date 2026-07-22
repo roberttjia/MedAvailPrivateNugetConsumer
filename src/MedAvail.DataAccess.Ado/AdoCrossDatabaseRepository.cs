@@ -1,18 +1,19 @@
 using System;
 using System.Data;
-using Microsoft.Data.SqlClient;
+using Npgsql;
+using NpgsqlTypes;
 using MedAvail.Common;
 
 namespace MedAvail.DataAccess.Ado
 {
     /// <summary>
-    /// Exercises SQL Server cross-database access from a single connection:
-    ///   - a three-part-name query (MedAvailDB -> PackageManagementDb), and
-    ///   - a stored procedure (MedAvailDB.dbo.RemoveMedCenter) that internally
-    ///     EXECs MedAvailPackageManagementDB.dbo.PermanentlyDeleteAllPackagesForMedCenter.
+    /// Exercises PostgreSQL cross-schema access from a single connection:
+    ///   - a cross-schema query (medavaildb_dbo -> medavailpackagemanagementdb_dbo), and
+    ///   - a stored procedure (medavaildb_dbo.removemedcenter) that internally
+    ///     calls medavailpackagemanagementdb_dbo.permanentlydeleteallpackagesformedcenter.
     ///
-    /// This is the "same server, multiple databases" topology the schema-conversion
-    /// team targets (later as multiple schemas in one Postgres database).
+    /// This is the "same server, multiple schemas in one PostgreSQL database"
+    /// topology that replaces the SQL Server "same server, multiple databases" model.
     /// Connected to MedAvailDB.
     /// </summary>
     public sealed class AdoCrossDatabaseRepository : AdoRepositoryBase
@@ -21,24 +22,28 @@ namespace MedAvail.DataAccess.Ado
             : base(connections, MedAvailDatabase.Core) { }
 
         /// <summary>
-        /// Runs a read-only query that references a table in another database via
-        /// a three-part name, while connected to MedAvailDB. Returns the row count
-        /// it could read (proves cross-database name resolution works).
+        /// Runs a read-only query that references a table in another schema via
+        /// a schema-qualified name, while connected to MedAvailDB. Returns the
+        /// row count it could read (proves cross-schema name resolution works).
         /// </summary>
         public int CountPackageIdMapInPackageManagement()
         {
             using var conn = OpenConnection();
             using var cmd = conn.CreateCommand();
             cmd.CommandText =
-                "SELECT COUNT(*) FROM MedAvailPackageManagementDb.dbo.package_id_map;";
+                "SELECT COUNT(*) FROM medavailpackagemanagementdb_dbo.package_id_map;";
             return Convert.ToInt32(cmd.ExecuteScalar());
         }
 
         /// <summary>
-        /// Invokes dbo.RemoveMedCenter inside a transaction that is ALWAYS rolled
-        /// back, so the cross-database stored-procedure path executes but nothing
-        /// is persisted. Use a non-existent serial number so no rows match even
-        /// before the rollback. Returns true if the proc executed without error.
+        /// Invokes medavaildb_dbo.removemedcenter inside a transaction that is
+        /// ALWAYS rolled back, so the cross-schema stored-procedure path executes
+        /// but nothing is persisted. Use a non-existent serial number so no rows
+        /// match even before the rollback. Returns true if the proc executed
+        /// without error.
+        ///
+        /// removemedcenter is a PostgreSQL PROCEDURE with INOUT REFCURSOR; the
+        /// cursor is drained and discarded.
         /// </summary>
         public bool InvokeRemoveMedCenterInRollback(string nonExistentSerial)
         {
@@ -46,19 +51,29 @@ namespace MedAvail.DataAccess.Ado
             using var tx = conn.BeginTransaction();
             try
             {
-                using var cmd = conn.CreateCommand();
-                cmd.Transaction = tx;
-                cmd.CommandType = CommandType.StoredProcedure;
-                cmd.CommandText = "dbo.RemoveMedCenter";
+                using var cmd = new NpgsqlCommand(
+                    "CALL medavaildb_dbo.removemedcenter(" +
+                    "@p_medcenterserialnumber, @p_username, @p_ticketnumber, @p_result_cursor)",
+                    conn, tx);
                 cmd.CommandTimeout = 60;
-                cmd.Parameters.Add(Param("@MedCenterSerialNumber", SqlDbType.NVarChar, nonExistentSerial));
-                cmd.Parameters.Add(Param("@UserName", SqlDbType.NVarChar, "xdb-test"));
-                cmd.Parameters.Add(Param("@TicketNumber", SqlDbType.NVarChar, "xdb-test"));
 
-                // RemoveMedCenter emits result sets (PRINT + possible SELECTs); drain them.
-                using (var reader = cmd.ExecuteReader())
+                cmd.Parameters.Add(Param("@p_medcenterserialnumber", NpgsqlDbType.Varchar, nonExistentSerial));
+                cmd.Parameters.Add(Param("@p_username", NpgsqlDbType.Text, "xdb-test"));
+                cmd.Parameters.Add(Param("@p_ticketnumber", NpgsqlDbType.Text, "xdb-test"));
+                cmd.Parameters.Add(new NpgsqlParameter("@p_result_cursor", NpgsqlDbType.Refcursor)
                 {
-                    do { while (reader.Read()) { /* drain */ } } while (reader.NextResult());
+                    Direction = ParameterDirection.InputOutput,
+                    Value = "result_cursor"
+                });
+
+                cmd.ExecuteNonQuery();
+
+                // Drain the cursor (discard results — this is a rollback test)
+                var cursorName = (string)cmd.Parameters["@p_result_cursor"].Value!;
+                using var fetchCmd = new NpgsqlCommand($"FETCH ALL IN \"{cursorName}\"", conn, tx);
+                using (var reader = fetchCmd.ExecuteReader())
+                {
+                    while (reader.Read()) { /* drain */ }
                 }
 
                 return true;
