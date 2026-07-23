@@ -1,13 +1,14 @@
 using System;
 using System.Data;
-using Microsoft.Data.SqlClient;
+using Npgsql;
+using NpgsqlTypes;
 using MedAvail.Common;
 
 namespace MedAvail.DataAccess.Ado
 {
     /// <summary>
     /// ADO.NET invocation of a result-set-returning stored procedure in MedAvailDB
-    /// (Core). dbo.GenerateMockPackageMovementXML returns a single result set (one
+    /// (Core). GenerateMockPackageMovementXML returns a single result set (one
     /// FOR XML column) and is read-only (uses table variables), so it is safe to
     /// call repeatedly against a shared database.
     ///
@@ -25,10 +26,10 @@ namespace MedAvail.DataAccess.Ado
             using var conn = OpenConnection();
             using var cmd = conn.CreateCommand();
             cmd.CommandType = CommandType.StoredProcedure;
-            cmd.CommandText = "dbo.GenerateMockPackageMovementXML";
+            cmd.CommandText = "GenerateMockPackageMovementXML";
             cmd.CommandTimeout = 60;
-            cmd.Parameters.Add(Param("@MedCenterSerialNumber", SqlDbType.VarChar, medCenterSerialNumber));
-            cmd.Parameters.Add(Param("@NumberOfPackagesPerLoadSlot", SqlDbType.Int, packagesPerLoadSlot));
+            cmd.Parameters.Add(Param("@MedCenterSerialNumber", NpgsqlDbType.Varchar, medCenterSerialNumber));
+            cmd.Parameters.Add(Param("@NumberOfPackagesPerLoadSlot", NpgsqlDbType.Integer, packagesPerLoadSlot));
 
             using var reader = cmd.ExecuteReader();
             var info = new StoredProcResultInfo
@@ -41,8 +42,8 @@ namespace MedAvail.DataAccess.Ado
         }
 
         /// <summary>
-        /// Same proc, but materialized into a DataTable via SqlDataAdapter.Fill
-        /// (the classic disconnected ADO.NET pattern) instead of a SqlDataReader.
+        /// Same proc, but materialized into a DataTable via NpgsqlDataAdapter.Fill
+        /// (the classic disconnected ADO.NET pattern) instead of a NpgsqlDataReader.
         /// </summary>
         public StoredProcResultInfo GenerateMockPackageMovementDataTable(string medCenterSerialNumber,
             int packagesPerLoadSlot = 1)
@@ -50,13 +51,13 @@ namespace MedAvail.DataAccess.Ado
             using var conn = OpenConnection();
             using var cmd = conn.CreateCommand();
             cmd.CommandType = CommandType.StoredProcedure;
-            cmd.CommandText = "dbo.GenerateMockPackageMovementXML";
+            cmd.CommandText = "GenerateMockPackageMovementXML";
             cmd.CommandTimeout = 60;
-            cmd.Parameters.Add(Param("@MedCenterSerialNumber", SqlDbType.VarChar, medCenterSerialNumber));
-            cmd.Parameters.Add(Param("@NumberOfPackagesPerLoadSlot", SqlDbType.Int, packagesPerLoadSlot));
+            cmd.Parameters.Add(Param("@MedCenterSerialNumber", NpgsqlDbType.Varchar, medCenterSerialNumber));
+            cmd.Parameters.Add(Param("@NumberOfPackagesPerLoadSlot", NpgsqlDbType.Integer, packagesPerLoadSlot));
 
             var table = new DataTable();
-            using var adapter = new SqlDataAdapter(cmd);
+            using var adapter = new NpgsqlDataAdapter(cmd);
             adapter.Fill(table);
 
             return new StoredProcResultInfo
@@ -68,14 +69,12 @@ namespace MedAvail.DataAccess.Ado
         }
 
         /// <summary>
-        /// Calls the proc via raw SQL (EXEC text) rather than
-        /// CommandType.StoredProcedure. On SQL Server this returns the result set
-        /// directly. On PostgreSQL the converted procedure uses a REFCURSOR OUT
-        /// parameter, and because this call does NOT declare itself as a stored
-        /// procedure, Npgsql will not auto-dereference the cursor — the migrated
-        /// code must wrap the call in a transaction and FETCH from the refcursor
-        /// explicitly. This mirrors legacy code that builds SQL text or uses
-        /// helpers that never set CommandType.StoredProcedure.
+        /// Calls the proc via raw SQL (CALL text) rather than
+        /// CommandType.StoredProcedure. On PostgreSQL the converted procedure uses
+        /// a REFCURSOR OUT parameter; this call does NOT declare itself as a stored
+        /// procedure, so the cursor must be fetched explicitly inside a transaction.
+        /// This mirrors legacy code that builds SQL text or uses helpers that never
+        /// set CommandType.StoredProcedure.
         /// </summary>
         public StoredProcResultInfo GenerateMockPackageMovementExec(string medCenterSerialNumber,
             int packagesPerLoadSlot = 1)
@@ -84,10 +83,10 @@ namespace MedAvail.DataAccess.Ado
             using var cmd = conn.CreateCommand();
             // Note: CommandType stays Text (the default) — deliberately not StoredProcedure.
             cmd.CommandText =
-                "EXEC dbo.GenerateMockPackageMovementXML @MedCenterSerialNumber, @NumberOfPackagesPerLoadSlot;";
+                "CALL \"GenerateMockPackageMovementXML\"(@MedCenterSerialNumber, @NumberOfPackagesPerLoadSlot);";
             cmd.CommandTimeout = 60;
-            cmd.Parameters.Add(Param("@MedCenterSerialNumber", SqlDbType.VarChar, medCenterSerialNumber));
-            cmd.Parameters.Add(Param("@NumberOfPackagesPerLoadSlot", SqlDbType.Int, packagesPerLoadSlot));
+            cmd.Parameters.Add(Param("@MedCenterSerialNumber", NpgsqlDbType.Varchar, medCenterSerialNumber));
+            cmd.Parameters.Add(Param("@NumberOfPackagesPerLoadSlot", NpgsqlDbType.Integer, packagesPerLoadSlot));
 
             using var reader = cmd.ExecuteReader();
             var info = new StoredProcResultInfo
@@ -104,7 +103,7 @@ namespace MedAvail.DataAccess.Ado
         {
             using var conn = OpenConnection();
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT TOP 1 serial_number FROM dbo.medcenter WHERE serial_number IS NOT NULL;";
+            cmd.CommandText = "SELECT serial_number FROM medcenter WHERE serial_number IS NOT NULL LIMIT 1;";
             var result = cmd.ExecuteScalar();
             return result is null or DBNull ? null : result.ToString();
         }

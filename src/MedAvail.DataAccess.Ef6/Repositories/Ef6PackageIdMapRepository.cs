@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Data.Entity;
-using System.Data.SqlClient;
+using Npgsql;
 using System.Linq;
 using MedAvail.Common;
 using MedAvail.Common.Models;
@@ -48,26 +48,26 @@ namespace MedAvail.DataAccess.Ef6.Repositories
         {
             using var ctx = _factory.CreatePackageManagement();
             return ctx.Database.ExecuteSqlCommand(
-                "INSERT INTO dbo.package_id_map (package_id, package_guid) VALUES (@p0, @p1)",
-                new SqlParameter("@p0", row.PackageId),
-                new SqlParameter("@p1", (object?)row.PackageGuid ?? System.DBNull.Value));
+                "INSERT INTO package_id_map (package_id, package_guid) VALUES (@p0, @p1)",
+                new NpgsqlParameter("@p0", row.PackageId),
+                new NpgsqlParameter("@p1", (object?)row.PackageGuid ?? System.DBNull.Value));
         }
 
         public int UpdateGuid(int packageId, string? newGuid)
         {
             using var ctx = _factory.CreatePackageManagement();
             return ctx.Database.ExecuteSqlCommand(
-                "UPDATE dbo.package_id_map SET package_guid = @p0 WHERE package_id = @p1",
-                new SqlParameter("@p0", (object?)newGuid ?? System.DBNull.Value),
-                new SqlParameter("@p1", packageId));
+                "UPDATE package_id_map SET package_guid = @p0 WHERE package_id = @p1",
+                new NpgsqlParameter("@p0", (object?)newGuid ?? System.DBNull.Value),
+                new NpgsqlParameter("@p1", packageId));
         }
 
         public int Delete(int packageId)
         {
             using var ctx = _factory.CreatePackageManagement();
             return ctx.Database.ExecuteSqlCommand(
-                "DELETE FROM dbo.package_id_map WHERE package_id = @p0",
-                new SqlParameter("@p0", packageId));
+                "DELETE FROM package_id_map WHERE package_id = @p0",
+                new NpgsqlParameter("@p0", packageId));
         }
     }
 }
