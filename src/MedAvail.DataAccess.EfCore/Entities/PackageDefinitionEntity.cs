@@ -56,7 +56,7 @@ public class PackageDefinitionEntity
 
     /// <summary>SQL Server rowversion (timestamp); EF concurrency token, DB-managed.</summary>
     [Timestamp]
-    [Column("AuditID_MA")]
+    [Column("auditid_ma")]
     public byte[]? AuditId { get; set; }
 
     [Column("notes")] public string? Notes { get; set; }
